@@ -2,14 +2,12 @@ const screens = [
   "welcome",
   "library",
   "arcade",
-  "garden",
-  "breathing",
-  "sidequests",
+  "recordStore",
   "bakery",
   "order",
   "size",
   "name",
-  "profile",
+  "settings",
   "focus",
   "reward"
 ];
@@ -21,11 +19,6 @@ let chosenBooks = 1;
 let sessionType = "cafe";
 let remaining = 25 * 60;
 let timerInterval = null;
-let breathingInterval = null;
-let breathingPhase = "inhale";
-let breathingSecondsRemaining = 4;
-let completedBreaths = 0;
-let breathingFinished = false;
 let paused = false;
 let musicEnabled = false;
 let audioContext = null;
@@ -36,15 +29,20 @@ let orderNo = Math.floor(
 const defaultProfile = {
   name: "your café",
   favoriteDrink: "matcha",
-  vibe: "calm"
+  vibe: "calm",
+  streetTheme: "light"
 };
+const streetThemes = ["light", "vibrant", "dark", "pink", "green", "blue"];
 let cafeProfile = {
   ...defaultProfile
 };
+const calendarEventsKey = "focusCafeCalendarEvents";
+let calendarEvents = {};
+let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let selectedCalendarDate = new Date();
 const drinkEmoji = {
-  americano: "☕",
+  yakult: "yakult",
   matcha: "matcha",
-  cappuccino: "☕",
   latte: "latte",
   mocha: "coffee jelly",
   "black tea": "boba",
@@ -52,6 +50,7 @@ const drinkEmoji = {
   "coffee jelly": "coffee jelly"
 };
 const drinkImages = {
+  yakult: "yakult.png",
   matcha: "matcha.png",
   latte: "latte.png",
   mocha: "coffeejelly.png",
@@ -62,7 +61,10 @@ const drinkImages = {
 const bakeryTreats = {
   croissant: "🥐",
   cookie: "🍪",
-  muffin: "🧁"
+  muffin: "🧁",
+  donut: "🍩",
+  brownie: "🍫",
+  cake: "🍰"
 };
 function createDrinkAsset(drinkName) {
   const key = drinkName || "matcha";
@@ -84,16 +86,193 @@ function getSelectionScreen() {
   return sessionType === "bakery" ? "bakery" : "order";
 }
 const profileKey = "focusCafeProfile";
+function getCalendarDateKey(date) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0")
+  ].join("-");
+}
+function loadCalendarEvents() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(calendarEventsKey) || "{}");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      calendarEvents = Object.entries(saved).reduce((eventsByDate, [date, events]) => {
+        const parsedDate = new Date(`${date}T00:00:00`);
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          getCalendarDateKey(parsedDate) !== date ||
+          !Array.isArray(events)
+        ) {
+          return eventsByDate;
+        }
+        const validEvents = events
+          .filter(event => event && typeof event.text === "string" && event.text.trim())
+          .map(event => ({
+            text: event.text.trim().slice(0, 100),
+            completed: event.completed === true
+          }));
+        if (validEvents.length) {
+          eventsByDate[date] = validEvents;
+        }
+        return eventsByDate;
+      }, {});
+    }
+  } catch (error) {
+    console.warn("Calendar events load failed", error);
+  }
+}
+function saveCalendarEvents() {
+  try {
+    localStorage.setItem(calendarEventsKey, JSON.stringify(calendarEvents));
+  } catch (error) {
+    console.warn("Calendar events save failed", error);
+  }
+}
+function renderSelectedCalendarDay(date) {
+  const key = getCalendarDateKey(date);
+  document.getElementById("calendarSelectedDate").textContent =
+    date.toLocaleDateString(undefined, {
+      weekday: "long",
+      month: "long",
+      day: "numeric"
+    });
+
+  const events = calendarEvents[key] || [];
+  renderTaskRecords(date, events);
+}
+function renderTaskRecords(date, events) {
+  const grid = document.getElementById("taskRecordGrid");
+  const note = document.getElementById("recordCrateNote");
+  const dateLabel = date.toLocaleDateString(undefined, {
+    month: "long",
+    day: "numeric"
+  });
+  grid.replaceChildren();
+  document.getElementById("recordCollectionDate").textContent = dateLabel;
+  grid.setAttribute("aria-label", `Task records for ${dateLabel}`);
+  if (!events.length) {
+    note.textContent = "No tasks on this date yet. Add one to press a record.";
+    return;
+  }
+  note.textContent = `${events.length} ${events.length === 1 ? "task" : "tasks"} on record`;
+  events.forEach((event, index) => {
+    const sleeve = document.createElement("article");
+    sleeve.className = `record-sleeve record-sleeve-task record-task-tone-${index % 4}`;
+    sleeve.classList.toggle("completed", event.completed);
+    sleeve.setAttribute("aria-label", `${event.text}${event.completed ? ", completed" : ""}`);
+    const disc = document.createElement("span");
+    disc.className = "record-disc";
+    disc.setAttribute("aria-hidden", "true");
+    const label = document.createElement("div");
+    label.className = "record-sleeve-label";
+    const side = document.createElement("small");
+    side.textContent = `task ${index + 1} · ${event.completed ? "complete" : "side a"}`;
+    const title = document.createElement("strong");
+    title.textContent = event.text;
+    label.append(side, title);
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "record-complete-checkbox";
+    checkbox.checked = event.completed;
+    checkbox.setAttribute(
+      "aria-label",
+      `Mark ${event.text} ${event.completed ? "incomplete" : "complete"}`
+    );
+    checkbox.addEventListener("change", () => {
+      event.completed = checkbox.checked;
+      saveCalendarEvents();
+      renderSelectedCalendarDay(date);
+    });
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "record-remove-button";
+    removeButton.textContent = "×";
+    removeButton.setAttribute("aria-label", `Remove ${event.text}`);
+    removeButton.addEventListener("click", () => {
+      events.splice(index, 1);
+      const key = getCalendarDateKey(date);
+      if (!events.length) {
+        delete calendarEvents[key];
+      }
+      saveCalendarEvents();
+      renderRecordCalendar();
+    });
+    sleeve.append(disc, label, checkbox, removeButton);
+    grid.append(sleeve);
+  });
+}
+function renderRecordCalendar() {
+  const year = calendarMonth.getFullYear();
+  const month = calendarMonth.getMonth();
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const todayKey = getCalendarDateKey(new Date());
+  const daysGrid = document.getElementById("recordCalendarDays");
+  daysGrid.replaceChildren();
+  document.getElementById("recordCalendarMonth").textContent =
+    calendarMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  for (let blank = 0; blank < firstWeekday; blank++) {
+    const emptyDay = document.createElement("span");
+    emptyDay.className = "calendar-empty";
+    emptyDay.setAttribute("aria-hidden", "true");
+    daysGrid.append(emptyDay);
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const date = new Date(year, month, day);
+    const key = getCalendarDateKey(date);
+    const eventCount = (calendarEvents[key] || []).length;
+    const button = document.createElement("button");
+    button.className = "calendar-day";
+    button.type = "button";
+    const dayNumber = document.createElement("span");
+    dayNumber.className = "calendar-day-number";
+    dayNumber.textContent = day;
+    button.append(dayNumber);
+    button.classList.toggle("is-today", key === todayKey);
+    button.classList.toggle("has-events", eventCount > 0);
+    button.classList.toggle("is-selected", key === getCalendarDateKey(selectedCalendarDate));
+    button.setAttribute(
+      "aria-label",
+      `${date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${eventCount ? `, ${eventCount} scheduled ${eventCount === 1 ? "item" : "items"}` : ""}`
+    );
+    if (eventCount) {
+      const recordIcon = document.createElement("span");
+      recordIcon.className = "calendar-record-icon";
+      recordIcon.setAttribute("aria-hidden", "true");
+      button.append(recordIcon);
+    }
+    button.addEventListener("click", () => {
+      selectedCalendarDate = date;
+      renderRecordCalendar();
+    });
+    daysGrid.append(button);
+  }
+  renderSelectedCalendarDay(selectedCalendarDate);
+}
+function openRecordStoreCalendar() {
+  const today = new Date();
+  calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  selectedCalendarDate = today;
+  renderRecordCalendar();
+}
 function loadProfile() {
   try {
     const saved = JSON.parse(
       localStorage.getItem(profileKey) || "null"
     );
-    if (saved) {
+    if (saved && typeof saved === "object") {
       cafeProfile = {
         ...defaultProfile,
         ...saved
       };
+      if (typeof cafeProfile.name !== "string") {
+        cafeProfile.name = defaultProfile.name;
+      }
+      if (!streetThemes.includes(cafeProfile.streetTheme)) {
+        cafeProfile.streetTheme = defaultProfile.streetTheme;
+      }
     }
   } catch (error) {
     console.warn("Profile load failed", error);
@@ -110,6 +289,16 @@ function applyProfileToUI() {
   if (welcomeName) {
     welcomeName.textContent = cafeProfile.name;
   }
+}
+function getSavedName() {
+  const name = cafeProfile.name.trim();
+  return name === defaultProfile.name ? "" : name;
+}
+function applyStreetTheme() {
+  const theme = streetThemes.includes(cafeProfile.streetTheme)
+    ? cafeProfile.streetTheme
+    : defaultProfile.streetTheme;
+  document.body.dataset.streetTheme = theme;
 }
 function applyTimeOfDayTheme() {
   const hour = new Date().getHours();
@@ -129,10 +318,6 @@ function syncDrinkDisplay() {
   const asset = sessionType === "bakery"
     ? createTreatAsset(chosenTreat)
     : createDrinkAsset(chosenDrink);
-  const chosenArt = document.getElementById("chosenArt");
-  if (chosenArt) {
-    chosenArt.replaceChildren(asset.cloneNode(true));
-  }
   const focusDrink = document.getElementById("focusDrink");
   if (focusDrink) {
     focusDrink.replaceChildren(asset);
@@ -235,8 +420,15 @@ function startTimer() {
   }, 1000);
 }
 function show(id) {
-  if (id !== "breathing") {
-    stopBreathing();
+  if (id === "name") {
+    const nameInput = document.getElementById("nameInput");
+    if (nameInput) {
+      nameInput.value = getSavedName();
+    }
+  }
+  const streetMapBtn = document.getElementById("streetMapBtn");
+  if (streetMapBtn) {
+    streetMapBtn.classList.toggle("hidden", id === "welcome");
   }
   screens.forEach(screen => {
     const el = document.getElementById(screen);
@@ -244,6 +436,9 @@ function show(id) {
       el.classList.toggle("hidden", screen !== id);
     }
   });
+  if (id === "recordStore") {
+    openRecordStoreCalendar();
+  }
   current = id;
 }
 function getMainTask() {
@@ -338,8 +533,8 @@ function openShop(shopName) {
     cafe: "order",
     library: "library",
     arcade: "arcade",
-    garden: "garden",
-    bakery: "bakery"
+    bakery: "bakery",
+    recordStore: "recordStore"
   };
   if (shopName === "cafe") {
     sessionType = "cafe";
@@ -377,145 +572,45 @@ const streetMapBtn = document.getElementById("streetMapBtn");
 if (streetMapBtn) {
   streetMapBtn.addEventListener("click", goToStreetMap);
 }
-const gardenMessages = {
-  stretch: "Roll your shoulders gently, then reach up and stretch."
-};
-const gardenChoices = document.getElementById("gardenChoices");
-if (gardenChoices) {
-  gardenChoices.querySelectorAll(".shop-choice").forEach(button => {
-    button.addEventListener("click", () => {
-      gardenChoices.querySelectorAll(".shop-choice").forEach(choice => {
-        const selected = choice === button;
-        choice.classList.toggle("selected", selected);
-        choice.setAttribute("aria-pressed", String(selected));
-      });
-      const choice = button.dataset.choice;
-      if (choice === "breathe") {
-        resetBreathing();
-        show("breathing");
-        startBreathing();
-      } else if (choice === "outside") {
-        renderSidequests();
-        show("sidequests");
-      } else {
-        document.getElementById("gardenMessage").textContent = gardenMessages[choice];
-      }
-    });
-  });
-}
-function updateBreathingDisplay() {
-  const phase = document.getElementById("breathingPhase");
-  const countdown = document.getElementById("breathingCountdown");
-  const round = document.getElementById("breathingRound");
-  const orb = document.getElementById("breathingOrb");
-  if (phase) {
-    phase.textContent = breathingFinished
-      ? "lovely work"
-      : breathingPhase === "inhale" ? "breathe in" : "breathe out";
-  }
-  if (countdown) {
-    countdown.textContent = breathingFinished ? "✓" : breathingSecondsRemaining;
-  }
-  if (round) {
-    round.textContent = breathingFinished
-      ? "your garden break is complete"
-      : `breath ${completedBreaths + 1} of 3`;
-  }
-  if (orb) {
-    orb.classList.toggle("breathing-in", !breathingFinished && breathingPhase === "inhale");
-    orb.classList.toggle("breathing-out", !breathingFinished && breathingPhase === "exhale");
-    orb.classList.toggle("breathing-done", breathingFinished);
-  }
-}
-function stopBreathing() {
-  if (breathingInterval !== null) {
-    clearInterval(breathingInterval);
-    breathingInterval = null;
-  }
-}
-function resetBreathing() {
-  stopBreathing();
-  breathingPhase = "inhale";
-  breathingSecondsRemaining = 4;
-  completedBreaths = 0;
-  breathingFinished = false;
-  document.getElementById("breathingPause").textContent = "pause";
-  updateBreathingDisplay();
-}
-function startBreathing() {
-  if (breathingInterval !== null || breathingFinished) {
+document.getElementById("recordCalendarPrev").addEventListener("click", () => {
+  calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
+  selectedCalendarDate = calendarMonth;
+  renderRecordCalendar();
+});
+document.getElementById("recordCalendarNext").addEventListener("click", () => {
+  calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
+  selectedCalendarDate = calendarMonth;
+  renderRecordCalendar();
+});
+document.getElementById("calendarEventForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const input = document.getElementById("calendarEventInput");
+  const text = input.value.trim();
+  if (!text) {
+    input.value = "";
+    input.reportValidity();
     return;
   }
-  const pauseButton = document.getElementById("breathingPause");
-  pauseButton.textContent = "pause";
-  breathingInterval = setInterval(() => {
-    breathingSecondsRemaining--;
-    if (breathingSecondsRemaining <= 0) {
-      if (breathingPhase === "inhale") {
-        breathingPhase = "exhale";
-        breathingSecondsRemaining = 6;
-      } else {
-        completedBreaths++;
-        if (completedBreaths >= 3) {
-          breathingFinished = true;
-          stopBreathing();
-          pauseButton.textContent = "back to garden";
-        } else {
-          breathingPhase = "inhale";
-          breathingSecondsRemaining = 4;
-        }
-      }
-    }
-    updateBreathingDisplay();
-  }, 1000);
-}
-document.getElementById("breathingPause").addEventListener("click", () => {
-  if (breathingFinished) {
-    show("garden");
-  } else if (breathingInterval !== null) {
-    stopBreathing();
-    document.getElementById("breathingPause").textContent = "resume";
-  } else {
-    startBreathing();
+  const key = getCalendarDateKey(selectedCalendarDate);
+  if (!calendarEvents[key]) {
+    calendarEvents[key] = [];
   }
+  calendarEvents[key].push({ text, completed: false });
+  saveCalendarEvents();
+  renderRecordCalendar();
+  input.value = "";
+  input.focus();
 });
-const natureSidequests = [
-  "Find a blade of grass and admire it without picking it.",
-  "Reach toward a tree from the ground—no climbing needed.",
-  "Sketch a rock or leaf, and leave it where you found it.",
-  "Spot three different shades of green nearby.",
-  "Listen quietly and count how many different nature sounds you hear.",
-  "Find a cloud that looks like something fun.",
-  "Notice a tiny detail on a plant, like a vein or a new bud.",
-  "Take three slow steps and notice how the ground feels beneath your feet."
-];
-function renderSidequests() {
-  const list = document.getElementById("sidequestList");
-  const shuffledQuests = [...natureSidequests];
-  for (let index = shuffledQuests.length - 1; index > 0; index--) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffledQuests[index], shuffledQuests[swapIndex]] =
-      [shuffledQuests[swapIndex], shuffledQuests[index]];
-  }
-  list.replaceChildren();
-  shuffledQuests.slice(0, 4).forEach((quest, index) => {
-    const item = document.createElement("li");
-    const label = document.createElement("label");
-    const checkbox = document.createElement("input");
-    const text = document.createElement("span");
-    checkbox.type = "checkbox";
-    checkbox.id = `sidequest-${index}`;
-    text.textContent = quest;
-    checkbox.addEventListener("change", () => {
-      item.classList.toggle("completed", checkbox.checked);
-    });
-    label.htmlFor = checkbox.id;
-    label.append(checkbox, text);
-    item.append(label);
-    list.append(item);
+const openSettingsBtn = document.getElementById("openSettingsBtn");
+if (openSettingsBtn) {
+  openSettingsBtn.addEventListener("click", () => {
+    document.getElementById("settingsNameInput").value = getSavedName();
+    document.getElementById("streetThemeSelect").value = streetThemes.includes(cafeProfile.streetTheme)
+      ? cafeProfile.streetTheme
+      : defaultProfile.streetTheme;
+    show("settings");
   });
 }
-document.getElementById("newSidequests").addEventListener("click", renderSidequests);
 const musicToggle = document.getElementById("musicToggle");
 if (musicToggle) {
   musicToggle.addEventListener("click", toggleMusic);
@@ -593,10 +688,6 @@ if (drinkNext) {
       return;
     }
     sessionType = "cafe";
-    const chosenArt = document.getElementById("chosenArt");
-    if (chosenArt) {
-      chosenArt.replaceChildren(createDrinkAsset(chosenDrink));
-    }
     show("size");
   });
 }
@@ -605,10 +696,6 @@ if (bakeryNext) {
   bakeryNext.addEventListener("click", () => {
     sessionType = "bakery";
     document.getElementById("sizeBack").dataset.back = "bakery";
-    const chosenArt = document.getElementById("chosenArt");
-    if (chosenArt) {
-      chosenArt.replaceChildren(createTreatAsset(chosenTreat));
-    }
     show("size");
   });
 }
@@ -682,21 +769,32 @@ document
       show(button.dataset.back);
     });
   });
-const saveProfileBtn = document.getElementById("saveProfileBtn");
-if (saveProfileBtn) {
-  saveProfileBtn.addEventListener("click", () => {
+const settingsForm = document.getElementById("settingsForm");
+if (settingsForm) {
+  settingsForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const name = document.getElementById("settingsNameInput").value.trim();
+    const streetTheme = document.getElementById("streetThemeSelect").value;
     cafeProfile = {
-      ...defaultProfile
+      ...cafeProfile,
+      name,
+      streetTheme
     };
     saveProfile();
     applyProfileToUI();
+    applyStreetTheme();
     show("welcome");
   });
 }
 const startBtn = document.getElementById("startBtn");
 if (startBtn) {
   startBtn.addEventListener("click", () => {
-    const name = document.getElementById("nameInput").value.trim() || "friend";
+    const enteredName = document.getElementById("nameInput").value.trim();
+    const name = enteredName || getSavedName() || "friend";
+    if (enteredName) {
+      cafeProfile.name = enteredName;
+      saveProfile();
+    }
     document.getElementById("goalName").value = name;
     syncFocusTableDisplay();
     updateTaskDisplay();
@@ -764,8 +862,10 @@ function createTicTacToeGame() {
   const cells = [...document.querySelectorAll(".ttt-cell")];
   const status = document.getElementById("tttStatus");
   let board = Array(9).fill("");
-  let currentTurn = "X";
   let isFinished = false;
+  let isComputerTurn = false;
+  let computerMoveTimeout = null;
+  const moveOrder = [4, 0, 2, 6, 8, 1, 3, 5, 7];
   const winningLines = [
     [0, 1, 2], [3, 4, 5], [6, 7, 8],
     [0, 3, 6], [1, 4, 7], [2, 5, 8],
@@ -774,17 +874,24 @@ function createTicTacToeGame() {
   function updateBoard() {
     cells.forEach((cell, index) => {
       cell.textContent = board[index];
-      cell.disabled = !!board[index] || isFinished;
+      cell.disabled = !!board[index] || isFinished || isComputerTurn;
     });
   }
-  function checkWinner() {
+  function getWinner() {
     for (const [a, b, c] of winningLines) {
       if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-        isFinished = true;
-        status.textContent = `player ${board[a]} wins!`;
-        updateBoard();
-        return true;
+        return board[a];
       }
+    }
+    return "";
+  }
+  function checkWinner() {
+    const winner = getWinner();
+    if (winner) {
+      isFinished = true;
+      status.textContent = winner === "X" ? "you win!" : "computer wins!";
+      updateBoard();
+      return true;
     }
     if (board.every(Boolean)) {
       isFinished = true;
@@ -794,27 +901,84 @@ function createTicTacToeGame() {
     }
     return false;
   }
+  function minimax(turn, alpha, beta) {
+    const winner = getWinner();
+    if (winner === "O") return 1;
+    if (winner === "X") return -1;
+    if (board.every(Boolean)) return 0;
+
+    if (turn === "O") {
+      let bestScore = -Infinity;
+      for (const index of moveOrder) {
+        if (board[index]) continue;
+        board[index] = "O";
+        bestScore = Math.max(bestScore, minimax("X", alpha, beta));
+        board[index] = "";
+        alpha = Math.max(alpha, bestScore);
+        if (beta <= alpha) break;
+      }
+      return bestScore;
+    }
+
+    let bestScore = Infinity;
+    for (const index of moveOrder) {
+      if (board[index]) continue;
+      board[index] = "X";
+      bestScore = Math.min(bestScore, minimax("O", alpha, beta));
+      board[index] = "";
+      beta = Math.min(beta, bestScore);
+      if (beta <= alpha) break;
+    }
+    return bestScore;
+  }
+  function findComputerMove() {
+    let bestScore = -Infinity;
+    let bestMove = -1;
+    for (const index of moveOrder) {
+      if (board[index]) continue;
+      board[index] = "O";
+      const score = minimax("X", -Infinity, Infinity);
+      board[index] = "";
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = index;
+      }
+    }
+    return bestMove;
+  }
   function handleCellClick(event) {
     const index = Number(event.currentTarget.dataset.index);
-    if (board[index] || isFinished) {
+    if (board[index] || isFinished || isComputerTurn) {
       return;
     }
-    board[index] = currentTurn;
+    board[index] = "X";
     updateBoard();
     if (checkWinner()) {
       return;
     }
-    currentTurn = currentTurn === "X" ? "O" : "X";
-    status.textContent = `player ${currentTurn} turn`;
+    isComputerTurn = true;
+    status.textContent = "computer's turn";
+    updateBoard();
+    computerMoveTimeout = setTimeout(() => {
+      computerMoveTimeout = null;
+      board[findComputerMove()] = "O";
+      isComputerTurn = false;
+      updateBoard();
+      if (!checkWinner()) {
+        status.textContent = "your turn";
+      }
+    }, 300);
   }
   cells.forEach(cell => {
     cell.addEventListener("click", handleCellClick);
   });
   function reset() {
+    clearTimeout(computerMoveTimeout);
+    computerMoveTimeout = null;
     board = Array(9).fill("");
-    currentTurn = "X";
     isFinished = false;
-    status.textContent = "player X turn";
+    isComputerTurn = false;
+    status.textContent = "your turn";
     updateBoard();
   }
   document.querySelector('[data-game="ttt"]').addEventListener("click", reset);
@@ -885,124 +1049,311 @@ function createMemoryGame() {
   document.querySelector('[data-game="memory"]').addEventListener("click", reset);
   reset();
 }
-function createWordleGame() {
-  const wordList = ["BLOOM", "GRAPE", "COAST", "BREAD", "CANDY", "SMILE", "STEAM", "LIGHT", "DRIFT", "MUSIC", "FOCUS", "PAUSE"];
-  const grid = [...document.querySelectorAll(".wordle-box")];
-  const input = document.getElementById("wordleInput");
-  const status = document.getElementById("wordleStatus");
-  const submit = document.getElementById("wordleSubmit");
-  let answer = wordList[Math.floor(Math.random() * wordList.length)];
-  let row = 0;
-  let column = 0;
-  let finished = false;
+function createBlockBlastGame() {
+  const boardElement = document.getElementById("blockBoard");
+  const trayElement = document.getElementById("blockTray");
+  const status = document.getElementById("blockStatus");
+  const scoreElement = document.getElementById("blockScore");
+  const boardSize = 8;
+  const colors = ["#e9a23b", "#57b6c1", "#9580d0", "#e77991"];
+  const shapeTemplates = [
+    { name: "single block", cells: [[0, 0]] },
+    { name: "two-block line", cells: [[0, 0], [0, 1]] },
+    { name: "vertical three-block line", cells: [[0, 0], [1, 0], [2, 0]] },
+    { name: "horizontal three-block line", cells: [[0, 0], [0, 1], [0, 2]] },
+    { name: "square", cells: [[0, 0], [0, 1], [1, 0], [1, 1]] },
+    { name: "corner", cells: [[0, 0], [1, 0], [1, 1]] },
+    { name: "long corner", cells: [[0, 0], [1, 0], [2, 0], [2, 1]] },
+    { name: "tee", cells: [[0, 0], [0, 1], [0, 2], [1, 1]] },
+    { name: "zigzag", cells: [[0, 0], [0, 1], [1, 1], [1, 2]] },
+    { name: "four-block line", cells: [[0, 0], [0, 1], [0, 2], [0, 3]] }
+  ];
+  let board;
+  let pieces;
+  let selectedPieceIndex;
+  let score;
+  let gameOver;
+  let statusMessage;
+  let activePointerId;
+  let dragGhost;
+
+  function makePieces() {
+    return Array.from({ length: 3 }, () => {
+      const template = shapeTemplates[Math.floor(Math.random() * shapeTemplates.length)];
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      return { ...template, color };
+    });
+  }
+  function canPlace(piece, row, column) {
+    return piece.cells.every(([rowOffset, columnOffset]) => {
+      const targetRow = row + rowOffset;
+      const targetColumn = column + columnOffset;
+      return targetRow >= 0 &&
+        targetRow < boardSize &&
+        targetColumn >= 0 &&
+        targetColumn < boardSize &&
+        board[targetRow][targetColumn] === null;
+    });
+  }
+  function hasAvailablePlacement(piece) {
+    for (let row = 0; row < boardSize; row += 1) {
+      for (let column = 0; column < boardSize; column += 1) {
+        if (canPlace(piece, row, column)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
   function renderBoard() {
-    const allBoxes = [...document.querySelectorAll(".wordle-box")];
-    allBoxes.forEach((box, index) => {
-      const rowIndex = Math.floor(index / 5);
-      const colIndex = index % 5;
-      const entry = rowIndex === 0 ? "" : "";
-      box.textContent = "";
-      box.classList.remove("filled", "correct", "present", "absent");
-    });
-    for (let r = 0; r < 6; r++) {
-      for (let c = 0; c < 5; c++) {
-        const box = document.querySelectorAll(".wordle-row")[r].children[c];
-        box.textContent = "";
-        box.classList.remove("filled", "correct", "present", "absent");
-      }
-    }
-  }
-  function updateGuessBoard() {
-    const rows = [...document.querySelectorAll(".wordle-row")];
-    rows.forEach((rowElement, rowIndex) => {
-      const boxes = [...rowElement.children];
-      boxes.forEach((box, colIndex) => {
-        const value = rowIndex === row ? (colIndex < column ? input.value[colIndex] || "" : "") : "";
-        box.textContent = value;
-        box.classList.toggle("filled", !!value);
+    boardElement.replaceChildren();
+    board.forEach((row, rowIndex) => {
+      row.forEach((color, columnIndex) => {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "block-cell";
+        cell.disabled = gameOver;
+        cell.dataset.row = String(rowIndex);
+        cell.dataset.column = String(columnIndex);
+        cell.classList.toggle("filled", color !== null);
+        cell.setAttribute(
+          "aria-label",
+          `${color === null ? "Empty" : "Filled"} square, row ${rowIndex + 1}, column ${columnIndex + 1}`
+        );
+        if (color !== null) {
+          cell.style.backgroundColor = color;
+        }
+        cell.addEventListener("click", event => {
+          if (event.detail === 0 && selectedPieceIndex !== undefined) {
+            placePiece(rowIndex, columnIndex);
+          }
+        });
+        boardElement.appendChild(cell);
       });
     });
   }
-  function reset() {
-    answer = wordList[Math.floor(Math.random() * wordList.length)];
-    row = 0;
-    column = 0;
-    finished = false;
-    input.value = "";
-    status.textContent = "guess the 5-letter word";
-    document.querySelectorAll(".wordle-row").forEach(rowElement => {
-      rowElement.querySelectorAll(".wordle-box").forEach(box => {
-        box.textContent = "";
-        box.classList.remove("filled", "correct", "present", "absent");
-      });
+  function selectPiece(index, keyboard = false) {
+    selectedPieceIndex = index;
+    statusMessage = keyboard
+      ? `selected ${pieces[index].name}; press Enter on a square to place`
+      : `drag ${pieces[index].name} onto the board`;
+    status.textContent = statusMessage;
+    trayElement.querySelectorAll(".block-piece").forEach((button, buttonIndex) => {
+      button.setAttribute("aria-pressed", String(buttonIndex === index));
     });
-    input.focus();
   }
-  function submitGuess() {
-    if (finished) {
-      return;
-    }
-    const guess = input.value.trim().toUpperCase();
-    if (!/^[A-Z]{5}$/.test(guess)) {
-      status.textContent = "enter a valid 5-letter word";
-      return;
-    }
-    const rowElement = document.querySelectorAll(".wordle-row")[row];
-    const boxes = [...rowElement.children];
-    const letterCounts = {};
-    for (const letter of answer) {
-      letterCounts[letter] = (letterCounts[letter] || 0) + 1;
-    }
-    boxes.forEach((box, index) => {
-      const letter = guess[index];
-      box.textContent = letter;
-      box.classList.add("filled");
-      if (letter === answer[index]) {
-        box.classList.add("correct");
-        letterCounts[letter] -= 1;
-      }
+  function clearDropPreview() {
+    boardElement.querySelectorAll(".drop-preview, .drop-preview-invalid").forEach(cell => {
+      cell.classList.remove("drop-preview", "drop-preview-invalid");
     });
-    boxes.forEach((box, index) => {
-      const letter = guess[index];
-      if (letter === answer[index]) {
+  }
+  function showDropPreview(event, piece) {
+    clearDropPreview();
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const cell = target && target.closest(".block-cell");
+    if (!cell || !boardElement.contains(cell)) {
+      return;
+    }
+    const row = Number(cell.dataset.row);
+    const column = Number(cell.dataset.column);
+    const isValid = canPlace(piece, row, column);
+    piece.cells.forEach(([rowOffset, columnOffset]) => {
+      const targetRow = row + rowOffset;
+      const targetColumn = column + columnOffset;
+      if (targetRow < 0 || targetRow >= boardSize || targetColumn < 0 || targetColumn >= boardSize) {
         return;
       }
-      if (answer.includes(letter) && letterCounts[letter] > 0) {
-        box.classList.add("present");
-        letterCounts[letter] -= 1;
-      } else {
-        box.classList.add("absent");
-      }
+      const previewCell = boardElement.children[targetRow * boardSize + targetColumn];
+      previewCell.classList.add(isValid ? "drop-preview" : "drop-preview-invalid");
     });
-    if (guess === answer) {
-      status.textContent = "you solved it!";
-      finished = true;
-      return;
-    }
-    row += 1;
-    if (row >= 6) {
-      status.textContent = `out of guesses — answer: ${answer}`;
-      finished = true;
-      return;
-    }
-    input.value = "";
-    status.textContent = `guess ${row + 1} of 6`;
   }
-  submit.addEventListener("click", submitGuess);
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      submitGuess();
+  function moveDragGhost(event) {
+    if (!dragGhost) {
+      return;
     }
-  });
-  document.querySelector('[data-game="wordle"]').addEventListener("click", reset);
+    dragGhost.style.left = `${event.clientX - 6}px`;
+    dragGhost.style.top = `${event.clientY - 6}px`;
+  }
+  function clearDrag() {
+    document.removeEventListener("pointermove", handlePointerMove);
+    document.removeEventListener("pointerup", handlePointerUp);
+    document.removeEventListener("pointercancel", handlePointerCancel);
+    if (dragGhost) {
+      dragGhost.remove();
+      dragGhost = null;
+    }
+    activePointerId = undefined;
+    clearDropPreview();
+  }
+  function handlePointerMove(event) {
+    if (event.pointerId !== activePointerId) {
+      return;
+    }
+    event.preventDefault();
+    moveDragGhost(event);
+    showDropPreview(event, pieces[selectedPieceIndex]);
+  }
+  function handlePointerUp(event) {
+    if (event.pointerId !== activePointerId) {
+      return;
+    }
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const cell = target && target.closest(".block-cell");
+    const isBoardCell = cell && boardElement.contains(cell);
+    const row = isBoardCell ? Number(cell.dataset.row) : -1;
+    const column = isBoardCell ? Number(cell.dataset.column) : -1;
+    clearDrag();
+    if (isBoardCell) {
+      placePiece(row, column);
+      return;
+    }
+    selectedPieceIndex = undefined;
+    statusMessage = "drop the shape on the board";
+    renderTray();
+    status.textContent = statusMessage;
+  }
+  function handlePointerCancel(event) {
+    if (event.pointerId !== activePointerId) {
+      return;
+    }
+    clearDrag();
+    selectedPieceIndex = undefined;
+    statusMessage = "drag a shape onto the board";
+    renderTray();
+    status.textContent = statusMessage;
+  }
+  function renderTray() {
+    trayElement.replaceChildren();
+    pieces.forEach((piece, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "block-piece";
+      button.draggable = false;
+      button.disabled = gameOver || piece === null;
+      button.setAttribute("aria-pressed", String(index === selectedPieceIndex));
+      button.setAttribute("aria-label", piece ? `Select ${piece.name}` : "Piece used");
+      if (piece) {
+        button.addEventListener("pointerdown", event => {
+          if (gameOver || event.button !== 0 || activePointerId !== undefined) {
+            return;
+          }
+          event.preventDefault();
+          selectPiece(index);
+          activePointerId = event.pointerId;
+          dragGhost = button.querySelector(".block-piece-preview").cloneNode(true);
+          dragGhost.className = "block-drag-ghost";
+          dragGhost.setAttribute("aria-hidden", "true");
+          document.body.appendChild(dragGhost);
+          moveDragGhost(event);
+          document.addEventListener("pointermove", handlePointerMove);
+          document.addEventListener("pointerup", handlePointerUp);
+          document.addEventListener("pointercancel", handlePointerCancel);
+        });
+        button.addEventListener("click", event => {
+          if (!gameOver && event.detail === 0) {
+            selectPiece(index, true);
+          }
+        });
+      }
+      const preview = document.createElement("span");
+      preview.className = "block-piece-preview";
+      preview.setAttribute("aria-hidden", "true");
+      for (let row = 0; row < 4; row += 1) {
+        for (let column = 0; column < 4; column += 1) {
+          const block = document.createElement("span");
+          block.className = "block-piece-cell";
+          const isFilled = piece && piece.cells.some(
+            ([rowOffset, columnOffset]) => rowOffset === row && columnOffset === column
+          );
+          if (isFilled) {
+            block.classList.add("filled");
+            block.style.backgroundColor = piece.color;
+          }
+          preview.appendChild(block);
+        }
+      }
+      button.appendChild(preview);
+      trayElement.appendChild(button);
+    });
+  }
+  function render() {
+    renderBoard();
+    renderTray();
+    scoreElement.textContent = String(score);
+    status.textContent = statusMessage;
+  }
+  function placePiece(row, column) {
+    if (gameOver) {
+      return;
+    }
+    if (selectedPieceIndex === undefined) {
+      statusMessage = "choose a shape first";
+      render();
+      return;
+    }
+    const piece = pieces[selectedPieceIndex];
+    if (!piece || !canPlace(piece, row, column)) {
+      statusMessage = "that shape won't fit there — try another spot";
+      render();
+      return;
+    }
+    piece.cells.forEach(([rowOffset, columnOffset]) => {
+      board[row + rowOffset][column + columnOffset] = piece.color;
+    });
+    pieces[selectedPieceIndex] = null;
+    selectedPieceIndex = undefined;
+
+    const fullRows = board
+      .map((cells, index) => cells.every(color => color !== null) ? index : -1)
+      .filter(index => index !== -1);
+    const fullColumns = Array.from({ length: boardSize }, (_, columnIndex) =>
+      board.every(rowCells => rowCells[columnIndex] !== null) ? columnIndex : -1
+    ).filter(index => index !== -1);
+    fullRows.forEach(rowIndex => {
+      board[rowIndex].fill(null);
+    });
+    fullColumns.forEach(columnIndex => {
+      board.forEach(rowCells => {
+        rowCells[columnIndex] = null;
+      });
+    });
+
+    const clearedLines = fullRows.length + fullColumns.length;
+    score += piece.cells.length + clearedLines * 10;
+    statusMessage = clearedLines
+      ? `cleared ${clearedLines} line${clearedLines === 1 ? "" : "s"}!`
+      : "nice placement";
+
+    if (pieces.every(availablePiece => availablePiece === null)) {
+      pieces = makePieces();
+    }
+    if (!pieces.some(availablePiece => availablePiece && hasAvailablePlacement(availablePiece))) {
+      gameOver = true;
+      statusMessage = `no moves left — final score ${score}; reset to play again`;
+    }
+    render();
+  }
+  function reset() {
+    board = Array.from({ length: boardSize }, () => Array(boardSize).fill(null));
+    pieces = makePieces();
+    selectedPieceIndex = undefined;
+    score = 0;
+    gameOver = false;
+    statusMessage = "drag a shape onto the board";
+    render();
+  }
+
+  document.querySelector('[data-game="blockblast"]').addEventListener("click", reset);
   reset();
 }
 createTicTacToeGame();
 createMemoryGame();
-createWordleGame();
+createBlockBlastGame();
+loadCalendarEvents();
 loadProfile();
 applyProfileToUI();
 applyTimeOfDayTheme();
+applyStreetTheme();
 resetSessionFlow();
 updateTaskDisplay();
 if (localStorage.getItem(profileKey) === null) {

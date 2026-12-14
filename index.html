@@ -8,11 +8,16 @@
 </head>
 <body>
   <main id="app">
-    <button class="map-button" id="streetMapBtn" type="button" aria-label="Back to the street map">
+    <button class="map-button hidden" id="streetMapBtn" type="button" aria-label="Back to the street map">
       🗺️ street
     </button>
     <section id="welcome" class="welcome screen">
-      <div class="sky"></div>
+      <button class="settings-button" id="openSettingsBtn" type="button">⚙ settings</button>
+      <div class="sky" aria-hidden="true">
+        <span class="day-sun"></span>
+        <span class="day-cloud cloud-one"></span>
+        <span class="day-cloud cloud-two"></span>
+      </div>
       <div class="ground"></div>
       <div class="street-header">
         <h2>pick your stop</h2>
@@ -20,6 +25,13 @@
       <div class="street-scene" id="streetScroll" aria-label="Shops along the street">
         <div class="street-strip">
           <button class="shop shop-cafe" type="button" data-shop="cafe" aria-label="Enter the cafe">
+            <span class="shop-roof-windows" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            <span class="shop-upper-windows" aria-hidden="true">
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </span>
             <span class="shop-sign">cafe</span>
             <span class="shop-window cafe-window">
               <span></span>
@@ -30,6 +42,13 @@
             <span class="shop-badge">coffee</span>
           </button>
           <button class="shop shop-library" type="button" data-shop="library" aria-label="Enter the library">
+            <span class="shop-roof-windows" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            <span class="shop-upper-windows" aria-hidden="true">
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </span>
             <span class="shop-sign">library</span>
             <span class="shop-window library-window">
               <span></span>
@@ -40,6 +59,13 @@
             <span class="shop-badge">books</span>
           </button>
           <button class="shop shop-arcade" type="button" data-shop="arcade" aria-label="Enter the arcade">
+            <span class="shop-roof-windows" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            <span class="shop-upper-windows" aria-hidden="true">
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </span>
             <span class="shop-sign">arcade</span>
             <span class="shop-window neon-window">
               <span></span>
@@ -49,11 +75,88 @@
             <span class="shop-door"><span class="door-knob"></span></span>
             <span class="shop-badge">break</span>
           </button>
+          <button class="shop shop-bakery" type="button" data-shop="bakery" aria-label="Enter the bakery">
+            <span class="shop-roof-windows" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            <span class="shop-upper-windows" aria-hidden="true">
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </span>
+            <span class="shop-sign">bakery</span>
+            <span class="shop-window bakery-window">
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
+            <span class="shop-door"><span class="door-knob"></span></span>
+            <span class="shop-badge">treats</span>
+          </button>
+          <button class="shop shop-record-store" type="button" data-shop="recordStore" aria-label="Enter the record store">
+            <span class="shop-roof-windows" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            <span class="shop-upper-windows" aria-hidden="true">
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </span>
+            <span class="shop-sign">records</span>
+            <span class="shop-window record-store-window" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            <span class="shop-door"><span class="door-knob"></span></span>
+            <span class="shop-badge">vinyl</span>
+          </button>
         </div>
       </div>
-      <button class="audio-note" id="musicToggle" type="button">
-        welcome!
-      </button>
+    </section>
+    <section id="recordStore" class="paper-screen screen hidden">
+      <div class="paper record-store-paper">
+        <header class="record-store-heading">
+          <h1>the little record store</h1>
+          <p>flip through the vinyl and keep a record of what's on.</p>
+        </header>
+        <div class="record-store-layout">
+          <section class="record-calendar" aria-labelledby="recordCalendarTitle">
+            <div class="calendar-title-row">
+              <div>
+                <h2 id="recordCalendarTitle">your plans</h2>
+                <p>tasks and events by day</p>
+              </div>
+            </div>
+            <div class="calendar-controls">
+              <button id="recordCalendarPrev" type="button" aria-label="Show previous month">←</button>
+              <h3 id="recordCalendarMonth"></h3>
+              <button id="recordCalendarNext" type="button" aria-label="Show next month">→</button>
+            </div>
+            <div class="calendar-weekdays" aria-hidden="true">
+              <span>su</span><span>mo</span><span>tu</span><span>we</span><span>th</span><span>fr</span><span>sa</span>
+            </div>
+            <div class="calendar-days" id="recordCalendarDays" aria-label="Calendar of scheduled tasks and events"></div>
+          </section>
+          <section class="record-crate" aria-labelledby="recordCollectionTitle">
+            <div class="record-crate-heading">
+              <div>
+                <h2 id="recordCollectionTitle">tasks on record</h2>
+                <small id="recordCollectionDate"></small>
+              </div>
+            </div>
+            <div class="record-grid" id="taskRecordGrid" aria-label="Task records for the selected day" aria-live="polite"></div>
+            <p class="record-crate-note" id="recordCrateNote"></p>
+            <div class="calendar-day-plan record-task-plan">
+              <h3 id="calendarSelectedDate"></h3>
+              <form class="calendar-event-form" id="calendarEventForm">
+                <label for="calendarEventInput">add a task or event</label>
+                <div>
+                  <input id="calendarEventInput" type="text" maxlength="100" placeholder="e.g. study group at 3" required>
+                  <button type="submit">add</button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+        <button class="back-link" data-back="welcome" type="button">← back to town</button>
+      </div>
     </section>
     <section id="library" class="paper-screen screen hidden">
       <div class="paper library-paper">
@@ -93,14 +196,8 @@
       class="paper-screen screen hidden"
     >
       <div class="paper">
-        <div class="mini-mark">☕</div>
         <h1>what would you like?</h1>
         <div class="drink-grid" id="drinkGrid">
-          <button class="drink" data-drink="americano">
-            <span class="drink-art red">☕</span>
-            <span>americano</span>
-            <small class="drink-selection-label">selected</small>
-          </button>
           <button class="drink" data-drink="matcha">
             <span class="drink-art green">
               <img src="matcha.png" alt="matcha" class="drink-asset" />
@@ -108,9 +205,11 @@
             <span>matcha</span>
             <small class="drink-selection-label">selected</small>
           </button>
-          <button class="drink" data-drink="cappuccino">
-            <span class="drink-art latte">☕</span>
-            <span>cappuccino</span>
+          <button class="drink" data-drink="black tea">
+            <span class="drink-art tea">
+              <img src="boba.png" alt="boba" class="drink-asset" />
+            </span>
+            <span>boba</span>
             <small class="drink-selection-label">selected</small>
           </button>
           <button class="drink" data-drink="latte">
@@ -127,11 +226,11 @@
             <span>coffee jelly</span>
             <small class="drink-selection-label">selected</small>
           </button>
-          <button class="drink" data-drink="black tea">
-            <span class="drink-art tea">
-              <img src="boba.png" alt="boba" class="drink-asset" />
+          <button class="drink" data-drink="yakult">
+            <span class="drink-art red">
+              <img src="yakult.png" alt="yakult" class="drink-asset" />
             </span>
-            <span>boba</span>
+            <span>yakult</span>
             <small class="drink-selection-label">selected</small>
           </button>
         </div>
@@ -149,9 +248,7 @@
       class="paper-screen screen hidden"
     >
       <div class="paper size-paper">
-        <div class="chosen-art" id="chosenArt">
-          <img src="matcha.png" alt="matcha" class="drink-asset" />
-        </div>
+        <h1 class="size-prompt">what size/time would you like?</h1>
         <div class="sizes">
           <button
             class="size-option selected"
@@ -255,21 +352,28 @@
         </button>
       </div>
     </section>
-    <section
-      id="profile"
-      class="paper-screen screen hidden"
-    >
-      <div class="paper profile-paper">
-        <div class="profile-header">your café profile</div>
-        <div class="profile-form">
-          <div class="profile-note">
-            Keep this as your personal café space, with your focus list and break routine.
-          </div>
-        </div>
-        <div class="profile-actions">
-          <button class="primary" id="saveProfileBtn">save</button>
-          <button class="back-link" data-back="welcome">← back</button>
-        </div>
+    <section id="settings" class="paper-screen screen hidden">
+      <div class="paper settings-paper">
+        <h1>settings</h1>
+        <form class="settings-form" id="settingsForm">
+          <label>
+            your name
+            <input id="settingsNameInput" type="text" maxlength="24" autocomplete="nickname" required>
+          </label>
+          <label>
+            street theme
+            <select id="streetThemeSelect">
+              <option value="light">light</option>
+              <option value="vibrant">vibrant</option>
+              <option value="dark">dark</option>
+              <option value="pink">pink</option>
+              <option value="green">green</option>
+              <option value="blue">blue</option>
+            </select>
+          </label>
+          <button class="primary" type="submit">save settings</button>
+        </form>
+        <button class="back-link" data-back="welcome" type="button">← back to street</button>
       </div>
     </section>
     <section
@@ -330,10 +434,10 @@
         <div class="arcade-grid">
           <div class="mini-game">
             <div class="mini-game-header">
-              <span>tic tac toe</span>
+              <span>tic tac toe vs computer</span>
               <button class="small-reset" data-game="ttt" type="button">reset</button>
             </div>
-            <div class="ttt-board" id="tttBoard" aria-label="Tic Tac Toe board">
+            <div class="ttt-board" id="tttBoard" aria-label="Tic Tac Toe board. You are X; the computer is O.">
               <button class="ttt-cell" data-index="0" type="button"></button>
               <button class="ttt-cell" data-index="1" type="button"></button>
               <button class="ttt-cell" data-index="2" type="button"></button>
@@ -344,7 +448,7 @@
               <button class="ttt-cell" data-index="7" type="button"></button>
               <button class="ttt-cell" data-index="8" type="button"></button>
             </div>
-            <div class="game-status" id="tttStatus">player X turn</div>
+            <div class="game-status" id="tttStatus" aria-live="polite">your turn</div>
           </div>
           <div class="mini-game">
             <div class="mini-game-header">
@@ -354,143 +458,59 @@
             <div class="memory-board" id="memoryBoard" aria-label="Memory match board"></div>
             <div class="game-status" id="memoryStatus">find all the pairs</div>
           </div>
-          <div class="mini-game wordle-game">
+          <div class="mini-game block-game">
             <div class="mini-game-header">
-              <span>wordle</span>
-              <button class="small-reset" data-game="wordle" type="button">reset</button>
+              <span>block blast</span>
+              <button class="small-reset" data-game="blockblast" type="button">reset</button>
             </div>
-            <div class="wordle-grid" id="wordleGrid" aria-label="Wordle board">
-              <div class="wordle-row">
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-              </div>
-              <div class="wordle-row">
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-              </div>
-              <div class="wordle-row">
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-              </div>
-              <div class="wordle-row">
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-              </div>
-              <div class="wordle-row">
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-              </div>
-              <div class="wordle-row">
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-                <span class="wordle-box"></span>
-              </div>
+            <div class="block-score-line">score <strong id="blockScore">0</strong></div>
+            <div class="block-board" id="blockBoard" role="group" aria-label="Block Blast board"></div>
+            <div class="block-tray" id="blockTray" aria-label="Available block shapes"></div>
+            <div class="game-status" id="blockStatus" aria-live="polite">
+              drag a shape onto the board
             </div>
-            <div class="wordle-controls">
-              <input id="wordleInput" maxlength="5" aria-label="Your guess" placeholder="guess" />
-              <button class="primary wordle-submit" id="wordleSubmit" type="button">guess</button>
-            </div>
-            <div class="game-status" id="wordleStatus">guess the 5-letter word</div>
+            <p class="block-instructions">Complete a full row or column to clear it.</p>
           </div>
         </div>
         <button class="back-link" data-back="welcome" type="button">← back to street</button>
-      </div>
-    </section>
-    <section id="garden" class="paper-screen screen hidden">
-      <div class="paper shop-visit-paper garden-paper">
-        <div class="mini-mark">🌿</div>
-        <h1>take a little garden break</h1>
-        <p class="shop-visit-intro">Choose a gentle reset for your mind and body.</p>
-        <div class="shop-choice-grid" id="gardenChoices" role="group" aria-label="Choose a garden break">
-          <button class="shop-choice selected" data-choice="breathe" type="button" aria-pressed="true">
-            <span class="shop-choice-icon">🌬️</span>
-            <span class="shop-choice-name">breathing timer</span>
-            <small>follow a gentle inhale and exhale</small>
-          </button>
-          <button class="shop-choice" data-choice="stretch" type="button" aria-pressed="false">
-            <span class="shop-choice-icon">🙆</span>
-            <span class="shop-choice-name">gentle stretch</span>
-            <small>unwind your shoulders</small>
-          </button>
-          <button class="shop-choice" data-choice="outside" type="button" aria-pressed="false">
-            <span class="shop-choice-icon">🌼</span>
-            <span class="shop-choice-name">notice nature</span>
-            <small>try a nature sidequest</small>
-          </button>
-        </div>
-        <p class="shop-choice-message" id="gardenMessage" aria-live="polite">Breathe in slowly, then let it go. Repeat three times.</p>
-        <button class="back-link" data-back="welcome" type="button">← back to street</button>
-      </div>
-    </section>
-    <section id="breathing" class="paper-screen screen hidden">
-      <div class="paper shop-visit-paper breathing-paper">
-        <div class="mini-mark">🌿</div>
-        <h1>a little breathing break</h1>
-        <p class="shop-visit-intro">Follow the garden orb for three gentle breaths.</p>
-        <div class="breathing-orb-wrap" aria-hidden="true">
-          <div class="breathing-orb" id="breathingOrb">
-            <span>✿</span>
-          </div>
-          <span class="breathing-sparkle sparkle-one">✦</span>
-          <span class="breathing-sparkle sparkle-two">✧</span>
-          <span class="breathing-sparkle sparkle-three">✿</span>
-        </div>
-        <p class="breathing-phase" id="breathingPhase" aria-live="polite">breathe in</p>
-        <p class="breathing-countdown" id="breathingCountdown" aria-label="Seconds remaining">4</p>
-        <p class="breathing-round" id="breathingRound">breath 1 of 3</p>
-        <div class="breathing-actions">
-          <button class="primary" id="breathingPause" type="button">pause</button>
-          <button class="back-link" id="breathingBack" data-back="garden" type="button">← back to garden</button>
-        </div>
-      </div>
-    </section>
-    <section id="sidequests" class="paper-screen screen hidden">
-      <div class="paper shop-visit-paper sidequests-paper">
-        <div class="mini-mark">🌱</div>
-        <h1>nature sidequests</h1>
-        <p class="shop-visit-intro">Pick any little quest. Leave plants, rocks, and wildlife just as you found them.</p>
-        <ul class="sidequest-list" id="sidequestList" aria-label="Nature sidequests"></ul>
-        <button class="primary" id="newSidequests" type="button">new sidequests</button>
-        <button class="back-link" data-back="garden" type="button">← back to garden</button>
       </div>
     </section>
     <section id="bakery" class="paper-screen screen hidden">
-      <div class="paper">
-        <div class="mini-mark">🥐</div>
-        <h1>what treat would you like?</h1>
+      <div class="paper bakery-paper">
+        <h1>what would you like?</h1>
         <div class="drink-grid" id="bakeryTreatGrid">
           <button class="drink bakery-treat selected" data-treat="croissant" type="button">
             <span class="drink-art red">🥐</span>
             <span>croissant</span>
+            <small class="drink-selection-label">selected</small>
           </button>
           <button class="drink bakery-treat" data-treat="cookie" type="button">
             <span class="drink-art brown">🍪</span>
             <span>cookie</span>
+            <small class="drink-selection-label">selected</small>
           </button>
           <button class="drink bakery-treat" data-treat="muffin" type="button">
             <span class="drink-art cream">🧁</span>
             <span>muffin</span>
+            <small class="drink-selection-label">selected</small>
+          </button>
+          <button class="drink bakery-treat" data-treat="donut" type="button">
+            <span class="drink-art red">🍩</span>
+            <span>donut</span>
+            <small class="drink-selection-label">selected</small>
+          </button>
+          <button class="drink bakery-treat" data-treat="brownie" type="button">
+            <span class="drink-art brown">🍫</span>
+            <span>brownie</span>
+            <small class="drink-selection-label">selected</small>
+          </button>
+          <button class="drink bakery-treat" data-treat="cake" type="button">
+            <span class="drink-art cream">🍰</span>
+            <span>cake</span>
+            <small class="drink-selection-label">selected</small>
           </button>
         </div>
         <button class="primary" id="bakeryNext" type="button">next</button>
-        <button class="back-link" data-back="welcome" type="button">← back to street</button>
       </div>
     </section>
     <section id="reward" class="paper-screen screen hidden">
